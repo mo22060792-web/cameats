@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "CamEats UI",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["F:\\Claude Code\\Git\\cameats\\frontend\\serve.js"],
+      "port": 3000
+    }
+  ]
+}

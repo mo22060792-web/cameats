@@ -1,0 +1,312 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  RESTAURANT_OWNER
+  DRIVER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY_FOR_PICKUP
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  MTN_MOMO
+  ORANGE_MONEY
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum DeliveryZone {
+  DOUALA_AKWA
+  DOUALA_BONANJO
+  DOUALA_BONABERI
+  DOUALA_MAKEPE
+  DOUALA_CITE_DES_PALMIERS
+  YAOUNDE_CENTRE
+  YAOUNDE_BASTOS
+  YAOUNDE_MELEN
+  YAOUNDE_ESSOS
+  YAOUNDE_BIYEM_ASSI
+}
+
+model User {
+  id            String    @id @default(cuid())
+  phone         String    @unique
+  email         String?   @unique
+  name          String
+  passwordHash  String
+  role          UserRole  @default(CUSTOMER)
+  avatarUrl     String?
+  isActive      Boolean   @default(true)
+  preferredLang String    @default("fr")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  addresses     Address[]
+  orders        Order[]   @relation("CustomerOrders")
+  restaurant    Restaurant?
+  driverProfile Driver?
+  sessions      Session[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Address {
+  id           String  @id @default(cuid())
+  userId       String
+  label        String  // "Maison", "Bureau", "Autre"
+  quartier     String  // neighborhood
+  landmark     String  // near landmark (key for Cameroon)
+  city         String  @default("Douala")
+  latitude     Float?
+  longitude    Float?
+  instructions String?
+  isDefault    Boolean @default(false)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@map("addresses")
+}
+
+model Restaurant {
+  id           String       @id @default(cuid())
+  ownerId      String       @unique
+  name         String
+  nameFr       String?
+  description  String?
+  descriptionFr String?
+  logoUrl      String?
+  bannerUrl    String?
+  phone        String
+  whatsapp     String?
+  quartier     String
+  landmark     String
+  city         String       @default("Douala")
+  latitude     Float?
+  longitude    Float?
+  deliveryZone DeliveryZone?
+  deliveryFee  Int          @default(500)  // in XAF
+  minOrder     Int          @default(1000) // in XAF
+  avgDeliveryTime Int       @default(30)   // minutes
+  isOpen       Boolean      @default(false)
+  isVerified   Boolean      @default(false)
+  rating       Float        @default(0)
+  totalOrders  Int          @default(0)
+  openHours    Json?        // { mon: { open: "08:00", close: "22:00" }, ... }
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  owner      User         @relation(fields: [ownerId], references: [id])
+  categories Category[]
+  menuItems  MenuItem[]
+  orders     Order[]
+
+  @@map("restaurants")
+}
+
+model Category {
+  id           String   @id @default(cuid())
+  restaurantId String
+  name         String
+  nameFr       String?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItems  MenuItem[]
+
+  @@map("categories")
+}
+
+model MenuItem {
+  id           String   @id @default(cuid())
+  restaurantId String
+  categoryId   String
+  name         String
+  nameFr       String?
+  description  String?
+  descriptionFr String?
+  imageUrl     String?
+  price        Int      // in XAF (no decimals in CFA Frank)
+  isAvailable  Boolean  @default(true)
+  isPopular    Boolean  @default(false)
+  prepTime     Int      @default(15) // minutes
+  allergens    String[] @default([])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant  Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category    Category    @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+
+  @@map("menu_items")
+}
+
+model Order {
+  id             String        @id @default(cuid())
+  customerId     String
+  restaurantId   String
+  driverId       String?
+  addressId      String?
+  status         OrderStatus   @default(PENDING)
+  paymentMethod  PaymentMethod
+  paymentStatus  PaymentStatus @default(PENDING)
+  subtotal       Int           // XAF
+  deliveryFee    Int           // XAF
+  total          Int           // XAF
+  promoCode      String?
+  discount       Int           @default(0)
+  specialInstr   String?
+  estimatedTime  Int?          // minutes
+  momoRef        String?       // Mobile Money transaction ref
+  cancelReason   String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  confirmedAt    DateTime?
+  pickedUpAt     DateTime?
+  deliveredAt    DateTime?
+
+  customer    User       @relation("CustomerOrders", fields: [customerId], references: [id])
+  restaurant  Restaurant @relation(fields: [restaurantId], references: [id])
+  driver      Driver?    @relation(fields: [driverId], references: [id])
+  address     Address?   @relation(fields: [addressId], references: [id])
+  items       OrderItem[]
+  payment     Payment?
+  review      Review?
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String @id @default(cuid())
+  orderId    String
+  menuItemId String
+  quantity   Int
+  unitPrice  Int    // XAF (snapshot at order time)
+  subtotal   Int    // XAF
+  notes      String?
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@map("order_items")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  orderId       String        @unique
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amount        Int           // XAF
+  phoneNumber   String?       // MoMo phone number
+  providerRef   String?       // MTN/Orange transaction ID
+  providerStatus String?
+  initiatedAt   DateTime      @default(now())
+  completedAt   DateTime?
+  failureReason String?
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@map("payments")
+}
+
+model Driver {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  vehicleType   String  // "moto", "voiture", "velo"
+  licensePlate  String?
+  isAvailable   Boolean @default(false)
+  isVerified    Boolean @default(false)
+  currentLat    Float?
+  currentLng    Float?
+  totalDeliveries Int   @default(0)
+  rating        Float   @default(0)
+  createdAt     DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id])
+  orders Order[]
+
+  @@map("drivers")
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  orderId      String   @unique
+  customerId   String
+  restaurantId String
+  foodRating   Int      // 1-5
+  deliveryRating Int?   // 1-5
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@map("reviews")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  titleFr   String?
+  body      String
+  bodyFr    String?
+  type      String   // "order_update", "promo", "system"
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model PromoCode {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  discount    Int      // percentage or fixed XAF
+  isPercent   Boolean  @default(false)
+  minOrder    Int      @default(0)
+  maxUses     Int?
+  usedCount   Int      @default(0)
+  expiresAt   DateTime?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@map("promo_codes")
+}

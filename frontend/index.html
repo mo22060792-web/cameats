@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f97316" />
+  <title>CamEats 🍽️ — Livraison de repas au Cameroun</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50:'#fff7ed',100:'#ffedd5',200:'#fed7aa',300:'#fdba74',400:'#fb923c',500:'#f97316',600:'#ea580c',700:'#c2410c',800:'#9a3412',900:'#7c2d12' }
+          },
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { font-family: 'Inter', system-ui, sans-serif; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .slide-in { animation: slideIn 0.25s ease-out; }
+    @keyframes slideIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+    .pulse-dot { animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+    .cart-badge { animation: pop 0.2s ease-out; }
+    @keyframes pop { 0%{transform:scale(0.8);} 60%{transform:scale(1.2);} 100%{transform:scale(1);} }
+    .shimmer { background: linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%); background-size:200%; animation:shimmer 1.5s infinite; }
+    @keyframes shimmer { 0%{background-position:200%;} 100%{background-position:-200%;} }
+    ::-webkit-scrollbar { width:4px; height:4px; }
+    ::-webkit-scrollbar-thumb { background:#e5e7eb; border-radius:2px; }
+    .toast { animation: toastIn 0.3s ease-out; }
+    @keyframes toastIn { from{opacity:0;transform:translateY(-12px);} to{opacity:1;transform:none;} }
+    .status-line { position:relative; }
+    .status-line::before { content:''; position:absolute; left:19px; top:40px; bottom:-8px; width:2px; background:#e5e7eb; }
+    .status-line.done::before { background:#f97316; }
+    .modal-overlay { animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+    .modal-box { animation: modalIn 0.25s ease; }
+    @keyframes modalIn { from{opacity:0;transform:scale(0.95);} to{opacity:1;transform:scale(1);} }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- TOAST -->
+<div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+<!-- APP ROOT -->
+<div id="app" class="max-w-md mx-auto relative min-h-screen bg-gray-50">
+
+  <!-- ═══════════════════════════════════════════ PAGE: HOME -->
+  <div id="page-home" class="page active slide-in">
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-20">
+      <div class="px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🍽️</span>
+          <span class="text-xl font-bold text-brand-600">CamEats</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="navigate('cart')" class="relative p-2">
+            <span class="text-xl">🛒</span>
+            <span id="cart-badge" class="absolute -top-1 -right-1 bg-brand-500 text-white text-xs rounded-full w-4 h-4 items-center justify-center hidden">0</span>
+          </button>
+          <button onclick="navigate('profile')" class="w-8 h-8 bg-brand-100 rounded-full flex items-center justify-center">
+            <span class="text-brand-700 font-semibold text-sm">P</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="px-4 pb-8">
+      <!-- Hero -->
+      <div class="bg-gradient-to-br from-brand-500 to-brand-700 rounded-2xl p-5 mt-4 mb-5 text-white relative overflow-hidden">
+        <div class="absolute right-0 top-0 opacity-10 text-9xl leading-none">🍛</div>
+        <p class="text-brand-200 text-sm mb-1">📍 Douala, Cameroun</p>
+        <h1 class="text-2xl font-bold mb-1">Bonjour, Paul ! 👋</h1>
+        <p class="text-brand-100 text-sm">Que voulez-vous manger aujourd'hui ?</p>
+        <div class="mt-3 bg-white/20 backdrop-blur rounded-xl px-3 py-2 flex items-center gap-2">
+          <span class="text-white/70">🔍</span>
+          <span class="text-white/60 text-sm" onclick="focusSearch()">Rechercher un restaurant...</span>
+        </div>
+      </div>
+
+      <!-- City tabs -->
+      <div class="flex gap-2 mb-4 overflow-x-auto pb-1">
+        <button class="px-4 py-1.5 rounded-full text-sm font-medium bg-brand-500 text-white whitespace-nowrap">📍 Douala</button>
+        <button class="px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 border border-gray-200 whitespace-nowrap" onclick="showToast('Restaurants de Yaoundé en cours de chargement...')">📍 Yaoundé</button>
+        <button class="px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 border border-gray-200 whitespace-nowrap" onclick="showToast('Bientôt disponible à Bafoussam')">📍 Bafoussam</button>
+      </div>
+
+      <!-- Categories -->
+      <div class="flex gap-3 mb-5 overflow-x-auto pb-1">
+        <div class="flex flex-col items-center gap-1 cursor-pointer" onclick="filterCategory('all')">
+          <div class="w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center text-2xl border-2 border-brand-300">🍛</div>
+          <span class="text-xs text-gray-600 whitespace-nowrap">Tout</span>
+        </div>
+        <div class="flex flex-col items-center gap-1 cursor-pointer" onclick="filterCategory('local')">
+          <div class="w-14 h-14 rounded-2xl bg-green-50 flex items-center justify-center text-2xl border border-gray-100">🫕</div>
+          <span class="text-xs text-gray-600 whitespace-nowrap">Local</span>
+        </div>
+        <div class="flex flex-col items-center gap-1 cursor-pointer" onclick="filterCategory('grill')">
+          <div class="w-14 h-14 rounded-2xl bg-orange-50 flex items-center justify-center text-2xl border border-gray-100">🍖</div>
+          <span class="text-xs text-gray-600 whitespace-nowrap">Grillade</span>
+        </div>
+        <div class="flex flex-col items-center gap-1 cursor-pointer" onclick="filterCategory('pizza')">
+          <div class="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center text-2xl border border-gray-100">🍕</div>
+          <span class="text-xs text-gray-600 whitespace-nowrap">Pizza</span>
+        </div>
+        <div class="flex flex-col items-center gap-1 cursor-pointer" onclick="filterCategory('poulet')">
+          <div class="w-14 h-14 rounded-2xl bg-yellow-50 flex items-center justify-center text-2xl border border-gray-100">🍗</div>
+          <span class="text-xs text-gray-600 whitespace-nowrap">Poulet</span>
+        </div>
+      </div>
+
+      <!-- Promo banner -->
+      <div class="bg-gradient-to-r from-green-cam to-green-600 rounded-xl p-4 mb-5 text-white flex items-center justify-between" style="background: linear-gradient(135deg,#009a3a,#007a2e)">
+        <div>
+          <p class="font-bold text-sm">🎉 Code promo : CAMEATS10</p>
+          <p class="text-green-100 text-xs mt-0.5">10% de réduction • Min. 3 000 FCFA</p>
+        </div>
+        <button onclick="copyPromo()" class="bg-white/20 text-white text-xs px-3 py-1.5 rounded-full font-medium">Copier</button>
+      </div>
+
+      <!-- Restaurants -->
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-gray-800">Restaurants disponibles <span class="text-gray-400 font-normal text-sm">(4)</span></h2>
+        <button class="text-brand-500 text-sm font-medium">Voir tout</button>
+      </div>
+
+      <div class="space-y-4" id="restaurant-list">
+        <!-- Restaurants injected by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ PAGE: RESTAURANT -->
+  <div id="page-restaurant" class="page slide-in">
+    <div id="restaurant-content"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ PAGE: CART -->
+  <div id="page-cart" class="page slide-in">
+    <header class="bg-white shadow-sm sticky top-0 z-20">
+      <div class="px-4 py-3 flex items-center gap-3">
+        <button onclick="navigate('home')" class="text-gray-500 text-lg">←</button>
+        <h1 class="font-bold text-gray-900">Mon panier</h1>
+      </div>
+    </header>
+    <div id="cart-content" class="px-4 py-4 pb-32"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ PAGE: ORDER TRACKING -->
+  <div id="page-tracking" class="page slide-in">
+    <div id="tracking-content"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ PAGE: RESTAURANT DASHBOARD -->
+  <div id="page-dashboard" class="page slide-in">
+    <div id="dashboard-content"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ PAGE: PROFILE -->
+  <div id="page-profile" class="page slide-in">
+    <header class="bg-white shadow-sm sticky top-0 z-20">
+      <div class="px-4 py-3 flex items-center gap-3">
+        <button onclick="navigate('home')" class="text-gray-500 text-lg">←</button>
+        <h1 class="font-bold text-gray-900">Mon profil</h1>
+      </div>
+    </header>
+    <div class="px-4 py-6">
+      <div class="bg-white rounded-2xl p-5 mb-4 flex items-center gap-4">
+        <div class="w-16 h-16 bg-brand-100 rounded-full flex items-center justify-center text-3xl">👤</div>
+        <div>
+          <h2 class="font-bold text-gray-900 text-lg">Paul Kamdem</h2>
+          <p class="text-gray-500 text-sm">+237 6 55 22 33 44</p>
+          <span class="text-xs bg-brand-100 text-brand-700 px-2 py-0.5 rounded-full font-medium">Client</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl overflow-hidden shadow-sm mb-4">
+        <button onclick="navigate('tracking');renderTracking()" class="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 border-b text-left">
+          <span class="text-xl">📦</span>
+          <span class="font-medium text-gray-700">Mes commandes</span>
+          <span class="ml-auto text-gray-400">›</span>
+        </button>
+        <button class="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 border-b text-left" onclick="showToast('Adresses sauvegardées')">
+          <span class="text-xl">📍</span>
+          <span class="font-medium text-gray-700">Mes adresses</span>
+          <span class="ml-auto text-gray-400">›</span>
+        </button>
+        <button class="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 text-left" onclick="showToast('Mode paiement: MTN MoMo +237 6 55 22 33 44')">
+          <span class="text-xl">💳</span>
+          <span class="font-medium text-gray-700">Paiement</span>
+          <span class="ml-auto text-gray-400">›</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl overflow-hidden shadow-sm mb-4">
+        <button class="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 border-b text-left" onclick="navigate('dashboard');renderDashboard()">
+          <span class="text-xl">🍽️</span>
+          <span class="font-medium text-gray-700">Tableau de bord restaurant</span>
+          <span class="ml-auto text-gray-400">›</span>
+        </button>
+        <button class="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 text-left" onclick="showToast('Langue: Français')">
+          <span class="text-xl">🌍</span>
+          <span class="font-medium text-gray-700">Langue / Language</span>
+          <span class="ml-auto text-xs text-gray-500">Français</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl overflow-hidden shadow-sm">
+        <button class="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 text-left text-red-500">
+          <span class="text-xl">🚪</span>
+          <span class="font-medium">Déconnexion</span>
+        </button>
+      </div>
+
+      <p class="text-center text-xs text-gray-400 mt-6">CamEats v1.0.0 · Cameroun 🇨🇲</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL: Payment -->
+<div id="payment-modal" class="fixed inset-0 z-50 hidden">
+  <div class="modal-overlay absolute inset-0 bg-black/50" onclick="closePaymentModal()"></div>
+  <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md">
+    <div class="modal-box bg-white rounded-t-3xl p-6">
+      <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-5"></div>
+      <h2 class="font-bold text-gray-900 text-lg mb-4">💳 Paiement MoMo</h2>
+      <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4 flex items-start gap-3">
+        <span class="text-2xl">🟡</span>
+        <div>
+          <p class="font-semibold text-gray-800">MTN Mobile Money</p>
+          <p class="text-sm text-gray-600">+237 6 55 22 33 44</p>
+          <p class="text-xs text-gray-500 mt-1">Une invite va apparaître sur votre téléphone</p>
+        </div>
+      </div>
+      <div id="momo-total" class="text-center mb-4">
+        <p class="text-3xl font-bold text-brand-600" id="momo-amount">0 FCFA</p>
+        <p class="text-sm text-gray-500">à confirmer sur MTN MoMo</p>
+      </div>
+      <button onclick="confirmPayment()" class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-3.5 rounded-xl transition-colors mb-2">
+        ✓ Confirmer le paiement
+      </button>
+      <button onclick="closePaymentModal()" class="w-full text-gray-500 py-2 text-sm">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const RESTAURANTS = [
+  {
+    id: 'r1',
+    name: 'Chez Mama Africa',
+    emoji: '🫕',
+    quartier: 'Akwa',
+    landmark: 'En face du Marché Central',
+    city: 'Douala',
+    isOpen: true,
+    deliveryFee: 500,
+    minOrder: 2000,
+    avgDeliveryTime: 35,
+    rating: 4.7,
+    totalOrders: 142,
+    banner: 'linear-gradient(135deg, #f97316, #ea580c)',
+    tags: ['local','grill'],
+    categories: [
+      {
+        name: 'Plats principaux',
+        items: [
+          { id: 'm1', name: 'Ndolé complet', price: 2500, emoji: '🫕', desc: 'Feuilles de ndolé, arachides, crevettes fumées + cossette', isPopular: true },
+          { id: 'm2', name: 'Poulet DG', price: 3500, emoji: '🍗', desc: 'Poulet sauté aux plantains mûrs, poivrons et tomates', isPopular: true },
+          { id: 'm3', name: 'Eru + Waterfufu', price: 2000, emoji: '🥬', desc: 'Soupe d\'eru aux feuilles d\'aqua + fufu blanc', isPopular: false },
+          { id: 'm4', name: 'Soya (6 brochettes)', price: 2000, emoji: '🍢', desc: 'Brochettes de bœuf grillées, sauce pimentée maison', isPopular: true },
+          { id: 'm5', name: 'Kondre de chèvre', price: 3000, emoji: '🍲', desc: 'Ragoût de chèvre aux plantains non mûrs et épices', isPopular: false },
+        ]
+      },
+      {
+        name: 'Accompagnements',
+        items: [
+          { id: 'm6', name: 'Plantains frits', price: 800, emoji: '🍌', desc: 'Plantains mûrs frits', isPopular: false },
+          { id: 'm7', name: 'Bâton de manioc', price: 300, emoji: '🫓', desc: 'Bâton de manioc traditionnel', isPopular: false },
+          { id: 'm8', name: 'Fufu de maïs', price: 500, emoji: '🫔', desc: 'Fufu de maïs blanc', isPopular: false },
+        ]
+      },
+      {
+        name: 'Boissons',
+        items: [
+          { id: 'm9',  name: '33 Export',  price: 700,  emoji: '🍺', desc: 'Bière camerounaise 65cl', isPopular: false },
+          { id: 'm10', name: 'Coca-Cola',  price: 500,  emoji: '🥤', desc: 'Bouteille 33cl', isPopular: false },
+          { id: 'm11', name: 'Eau Supermont', price: 300, emoji: '💧', desc: 'Eau plate 1,5L', isPopular: false },
+        ]
+      }
+    ]
+  },
+  {
+    id: 'r2',
+    name: 'Fast Bami Douala',
+    emoji: '🍔',
+    quartier: 'Makepe',
+    landmark: 'Carrefour Shell',
+    city: 'Douala',
+    isOpen: true,
+    deliveryFee: 400,
+    minOrder: 1500,
+    avgDeliveryTime: 20,
+    rating: 4.3,
+    totalOrders: 89,
+    banner: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+    tags: ['poulet','grill'],
+    categories: [
+      {
+        name: 'Burgers & Sandwichs',
+        items: [
+          { id: 'b1', name: 'Burger Bami', price: 2500, emoji: '🍔', desc: 'Steak bœuf, fromage, salade, tomate, sauce maison', isPopular: true },
+          { id: 'b2', name: 'Poulet Braisé', price: 3000, emoji: '🍗', desc: 'Demi poulet braisé, sauce pimentée', isPopular: true },
+          { id: 'b3', name: 'Shawarma Bami', price: 1500, emoji: '🌯', desc: 'Wrap au poulet, légumes, sauce blanche', isPopular: false },
+        ]
+      }
+    ]
+  },
+  {
+    id: 'r3',
+    name: 'Pizza Roma Douala',
+    emoji: '🍕',
+    quartier: 'Bonanjo',
+    landmark: 'Près du Port',
+    city: 'Douala',
+    isOpen: false,
+    deliveryFee: 800,
+    minOrder: 5000,
+    avgDeliveryTime: 40,
+    rating: 4.5,
+    totalOrders: 212,
+    banner: 'linear-gradient(135deg, #dc2626, #991b1b)',
+    tags: ['pizza'],
+    categories: [
+      {
+        name: 'Pizzas',
+        items: [
+          { id: 'p1', name: 'Margherita', price: 5000, emoji: '🍕', desc: 'Tomate, mozzarella, basilic', isPopular: true },
+          { id: 'p2', name: 'Tropicale', price: 6500, emoji: '🍕', desc: 'Jambon, ananas, mozzarella', isPopular: false },
+        ]
+      }
+    ]
+  },
+  {
+    id: 'r4',
+    name: 'Chez Tantine Grillades',
+    emoji: '🔥',
+    quartier: 'Cité des Palmiers',
+    landmark: 'Marché Sandaga',
+    city: 'Douala',
+    isOpen: true,
+    deliveryFee: 500,
+    minOrder: 2000,
+    avgDeliveryTime: 30,
+    rating: 4.8,
+    totalOrders: 334,
+    banner: 'linear-gradient(135deg, #7c3aed, #4c1d95)',
+    tags: ['grill','local'],
+    categories: [
+      {
+        name: 'Grillades',
+        items: [
+          { id: 'g1', name: 'Poisson braisé', price: 3500, emoji: '🐟', desc: 'Bar braisé entier, sauce tomate-piment', isPopular: true },
+          { id: 'g2', name: 'Côtes de porc', price: 4000, emoji: '🥩', desc: 'Côtes grillées, sauce gombo', isPopular: true },
+        ]
+      }
+    ]
+  }
+];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+
+const state = {
+  cart: [],
+  currentRestaurant: null,
+  currentPage: 'home',
+  orderStatus: 'CONFIRMED',
+  orderStatusStep: 1,
+};
+
+const ORDER_STEPS = [
+  { key:'PENDING',          icon:'🕐', label:'En attente de confirmation' },
+  { key:'CONFIRMED',        icon:'✅', label:'Commande confirmée' },
+  { key:'PREPARING',        icon:'👨‍🍳', label:'En préparation' },
+  { key:'READY_FOR_PICKUP', icon:'📦', label:'Prête pour livraison' },
+  { key:'PICKED_UP',        icon:'🚴', label:'Livreur en route' },
+  { key:'DELIVERED',        icon:'🎉', label:'Livrée !' },
+];
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById('page-' + page);
+  if (target) {
+    target.classList.add('active');
+    target.classList.remove('slide-in');
+    void target.offsetWidth;
+    target.classList.add('slide-in');
+  }
+  state.currentPage = page;
+  updateCartBadge();
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+
+function showToast(msg, type = 'info') {
+  const colors = { info:'bg-gray-800', success:'bg-green-600', error:'bg-red-600' };
+  const tc = document.getElementById('toast-container');
+  const div = document.createElement('div');
+  div.className = `toast pointer-events-auto px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg ${colors[type] || colors.info}`;
+  div.textContent = msg;
+  tc.appendChild(div);
+  setTimeout(() => div.remove(), 2800);
+}
+
+// ─── RESTAURANTS LIST ────────────────────────────────────────────────────────
+
+function formatXAF(n) { return n.toLocaleString('fr-FR') + ' FCFA'; }
+
+function renderRestaurantList() {
+  const list = document.getElementById('restaurant-list');
+  list.innerHTML = RESTAURANTS.map(r => `
+    <div onclick="openRestaurant('${r.id}')" class="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer ${!r.isOpen ? 'opacity-60' : ''}">
+      <div class="h-32 relative flex items-center justify-center text-6xl" style="background:${r.banner}">
+        ${r.emoji}
+        ${!r.isOpen ? `<div class="absolute inset-0 bg-black/40 flex items-center justify-center"><span class="bg-white text-gray-700 text-xs font-bold px-3 py-1 rounded-full">FERMÉ</span></div>` : `<div class="absolute top-2 left-2 bg-green-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">OUVERT</div>`}
+      </div>
+      <div class="p-3">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="font-bold text-gray-900">${r.name}</h3>
+            <p class="text-xs text-gray-500">📍 ${r.quartier} — ${r.landmark}</p>
+          </div>
+          <div class="flex items-center gap-1 bg-amber-50 px-1.5 py-0.5 rounded-lg flex-shrink-0 ml-2">
+            <span class="text-xs">⭐</span>
+            <span class="text-xs font-bold text-amber-700">${r.rating}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
+          <span>⏱ ${r.avgDeliveryTime} min</span>
+          <span>🚴 ${formatXAF(r.deliveryFee)}</span>
+          <span>Min ${formatXAF(r.minOrder)}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterCategory(cat) {
+  showToast(cat === 'all' ? 'Tous les restaurants' : `Filtré: ${cat}`);
+}
+
+// ─── RESTAURANT PAGE ─────────────────────────────────────────────────────────
+
+function openRestaurant(id) {
+  const r = RESTAURANTS.find(x => x.id === id);
+  if (!r) return;
+  state.currentRestaurant = r;
+
+  const content = document.getElementById('restaurant-content');
+  content.innerHTML = `
+    <header class="bg-white shadow-sm sticky top-0 z-20">
+      <div class="px-4 py-3 flex items-center gap-3">
+        <button onclick="navigate('home')" class="text-gray-500 text-lg">←</button>
+        <span class="font-bold text-gray-900 flex-1 truncate">${r.name}</span>
+        <button onclick="navigate('cart');renderCart()" class="relative p-1">
+          <span class="text-xl">🛒</span>
+          <span id="rest-cart-badge" class="absolute -top-1 -right-1 bg-brand-500 text-white text-xs rounded-full w-4 h-4 items-center justify-center ${cartCount() > 0 && state.cart[0]?.restaurantId === r.id ? 'flex' : 'hidden'}">${cartCount()}</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Banner -->
+    <div class="h-44 relative flex items-center justify-center text-7xl" style="background:${r.banner}">
+      ${r.emoji}
+      <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+      <div class="absolute bottom-3 left-4 text-white">
+        <h1 class="text-xl font-bold">${r.name}</h1>
+        <p class="text-sm text-white/80">📍 ${r.quartier} — ${r.landmark}</p>
+      </div>
+      <div class="absolute top-3 right-3 ${r.isOpen ? 'bg-green-500' : 'bg-gray-600'} text-white text-xs font-bold px-2 py-1 rounded-full">
+        ${r.isOpen ? '🟢 Ouvert' : '🔴 Fermé'}
+      </div>
+    </div>
+
+    <!-- Info bar -->
+    <div class="bg-white px-4 py-3 flex items-center gap-4 text-sm text-gray-600 shadow-sm">
+      <span>⭐ ${r.rating}</span>
+      <span>⏱ ${r.avgDeliveryTime} min</span>
+      <span>🚴 ${formatXAF(r.deliveryFee)}</span>
+      <span class="ml-auto text-xs">Min ${formatXAF(r.minOrder)}</span>
+    </div>
+
+    <!-- Category tabs -->
+    <div class="px-4 pt-3 flex gap-2 overflow-x-auto pb-2 bg-white sticky top-12 z-10 shadow-sm">
+      ${r.categories.map((c, i) => `
+        <button onclick="scrollToCategory(${i})" class="px-3 py-1.5 rounded-full text-sm whitespace-nowrap border ${i===0 ? 'bg-brand-500 text-white border-brand-500' : 'bg-white text-gray-600 border-gray-200'}" id="cat-tab-${i}">
+          ${c.name}
+        </button>
+      `).join('')}
+    </div>
+
+    <!-- Menu -->
+    <div class="px-4 pb-32 pt-3">
+      ${r.categories.map((cat, ci) => `
+        <div id="cat-section-${ci}" class="mb-6">
+          <h2 class="font-bold text-gray-800 mb-3">${cat.name}</h2>
+          <div class="space-y-3">
+            ${cat.items.map(item => `
+              <div class="bg-white rounded-xl p-3 flex gap-3 shadow-sm">
+                <div class="w-20 h-20 rounded-xl flex items-center justify-center text-4xl flex-shrink-0 bg-gray-50">${item.emoji}</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start gap-1">
+                    <h3 class="font-semibold text-gray-900 text-sm flex-1">${item.name}</h3>
+                    ${item.isPopular ? '<span class="text-xs bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded-full flex-shrink-0">⭐</span>' : ''}
+                  </div>
+                  <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">${item.desc}</p>
+                  <div class="flex items-center justify-between mt-2">
+                    <span class="font-bold text-gray-900">${formatXAF(item.price)}</span>
+                    ${r.isOpen ? `
+                      <button onclick="addToCart('${r.id}','${item.id}')" class="bg-brand-500 hover:bg-brand-600 text-white rounded-full w-8 h-8 flex items-center justify-center text-xl font-bold transition-colors relative" id="btn-${item.id}">
+                        +
+                      </button>
+                    ` : '<span class="text-xs text-gray-400">Fermé</span>'}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <!-- Sticky cart bar (hidden initially) -->
+    <div id="rest-cart-bar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md p-4 bg-white border-t shadow-lg transition-all ${cartCount() > 0 ? '' : 'translate-y-full'}">
+      <button onclick="navigate('cart');renderCart()" class="w-full bg-brand-500 text-white flex items-center justify-between px-5 py-3 rounded-xl font-bold">
+        <span class="bg-brand-700 rounded px-2 py-0.5 text-sm" id="rest-bar-count">${cartCount()}</span>
+        <span>Voir le panier</span>
+        <span id="rest-bar-total">${formatXAF(cartSubtotal())}</span>
+      </button>
+    </div>
+  `;
+
+  navigate('restaurant');
+}
+
+function scrollToCategory(i) {
+  document.getElementById(`cat-section-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.querySelectorAll('[id^="cat-tab-"]').forEach((t, j) => {
+    t.className = t.className.replace(j === i ? 'bg-white text-gray-600 border-gray-200' : 'bg-brand-500 text-white border-brand-500', '');
+    if (j === i) t.classList.add('bg-brand-500','text-white','border-brand-500');
+    else { t.classList.remove('bg-brand-500','text-white','border-brand-500'); t.classList.add('bg-white','text-gray-600','border-gray-200'); }
+  });
+}
+
+// ─── CART ────────────────────────────────────────────────────────────────────
+
+function cartCount() {
+  return state.cart.reduce((n, i) => n + i.quantity, 0);
+}
+
+function cartSubtotal() {
+  return state.cart.reduce((s, i) => s + i.price * i.quantity, 0);
+}
+
+function cartRestaurantId() {
+  return state.cart.length > 0 ? state.cart[0].restaurantId : null;
+}
+
+function addToCart(restaurantId, itemId) {
+  const r = RESTAURANTS.find(x => x.id === restaurantId);
+  if (!r) return;
+  let item;
+  for (const cat of r.categories) {
+    item = cat.items.find(i => i.id === itemId);
+    if (item) break;
+  }
+  if (!item) return;
+
+  if (state.cart.length > 0 && state.cart[0].restaurantId !== restaurantId) {
+    if (!confirm('Votre panier contient des plats d\'un autre restaurant. Vider le panier ?')) return;
+    state.cart = [];
+  }
+
+  const existing = state.cart.find(i => i.id === itemId);
+  if (existing) {
+    existing.quantity++;
+  } else {
+    state.cart.push({ id: itemId, name: item.name, emoji: item.emoji, price: item.price, quantity: 1, restaurantId, restaurantName: r.name, deliveryFee: r.deliveryFee });
+  }
+
+  updateCartBadge();
+  updateRestaurantBar();
+  animateAddButton(itemId);
+  showToast('✓ ' + item.name + ' ajouté !', 'success');
+}
+
+function animateAddButton(itemId) {
+  const btn = document.getElementById('btn-' + itemId);
+  if (!btn) return;
+  const qty = state.cart.find(i => i.id === itemId)?.quantity || 0;
+  btn.textContent = qty > 0 ? qty : '+';
+  btn.style.transform = 'scale(1.3)';
+  setTimeout(() => { btn.style.transform = ''; btn.style.transition = 'transform 0.2s'; }, 200);
+}
+
+function updateRestaurantBar() {
+  const bar = document.getElementById('rest-cart-bar');
+  const count = document.getElementById('rest-bar-count');
+  const total = document.getElementById('rest-bar-total');
+  if (!bar) return;
+  if (cartCount() > 0) {
+    bar.classList.remove('translate-y-full');
+    if (count) count.textContent = cartCount();
+    if (total) total.textContent = formatXAF(cartSubtotal());
+  } else {
+    bar.classList.add('translate-y-full');
+  }
+}
+
+function updateCartBadge() {
+  const badge = document.getElementById('cart-badge');
+  if (!badge) return;
+  const n = cartCount();
+  if (n > 0) {
+    badge.textContent = n;
+    badge.classList.remove('hidden');
+    badge.classList.add('flex','cart-badge');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function removeFromCart(id) {
+  const idx = state.cart.findIndex(i => i.id === id);
+  if (idx > -1) state.cart.splice(idx, 1);
+  renderCart();
+  updateCartBadge();
+}
+
+function updateQty(id, delta) {
+  const item = state.cart.find(i => i.id === id);
+  if (!item) return;
+  item.quantity += delta;
+  if (item.quantity <= 0) removeFromCart(id);
+  else { renderCart(); updateCartBadge(); }
+}
+
+function renderCart() {
+  const el = document.getElementById('cart-content');
+  if (!el) return;
+
+  if (state.cart.length === 0) {
+    el.innerHTML = `
+      <div class="text-center py-20">
+        <p class="text-5xl mb-4">🛒</p>
+        <h2 class="text-xl font-bold text-gray-700 mb-2">Votre panier est vide</h2>
+        <p class="text-gray-400 text-sm mb-5">Commandez dans un restaurant</p>
+        <button onclick="navigate('home')" class="bg-brand-500 text-white px-6 py-2.5 rounded-xl font-semibold">Commander maintenant</button>
+      </div>`;
+    return;
+  }
+
+  const r = RESTAURANTS.find(x => x.id === cartRestaurantId());
+  const subtotal = cartSubtotal();
+  const delivery = r?.deliveryFee || 500;
+  const total = subtotal + delivery;
+
+  el.innerHTML = `
+    <p class="text-sm text-gray-500 mb-4">🍽️ ${r?.name || ''}</p>
+
+    <div class="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
+      ${state.cart.map(item => `
+        <div class="flex items-center gap-3 p-3 border-b last:border-0">
+          <div class="text-3xl">${item.emoji}</div>
+          <div class="flex-1 min-w-0">
+            <p class="font-semibold text-sm text-gray-900 truncate">${item.name}</p>
+            <p class="text-xs text-gray-500">${formatXAF(item.price)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="updateQty('${item.id}',-1)" class="w-7 h-7 rounded-full border border-gray-300 flex items-center justify-center text-gray-600 hover:border-brand-500 font-bold">−</button>
+            <span class="text-sm font-bold w-4 text-center">${item.quantity}</span>
+            <button onclick="updateQty('${item.id}',1)" class="w-7 h-7 rounded-full bg-brand-500 text-white flex items-center justify-center font-bold">+</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <!-- Instructions -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h3 class="font-semibold text-gray-800 mb-2 text-sm">📝 Instructions spéciales</h3>
+      <textarea rows="2" placeholder="Ex: Sans piment, allergies aux arachides..." class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 resize-none"></textarea>
+    </div>
+
+    <!-- Promo -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h3 class="font-semibold text-gray-800 mb-2 text-sm">🏷️ Code promo</h3>
+      <div class="flex gap-2">
+        <input id="promo-input" type="text" placeholder="CAMEATS10" class="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 uppercase" />
+        <button onclick="applyPromo()" class="bg-brand-100 text-brand-700 px-4 py-2 rounded-xl text-sm font-semibold">Appliquer</button>
+      </div>
+      <p id="promo-msg" class="text-xs mt-1 text-green-600 hidden">✓ Code appliqué : −10%</p>
+    </div>
+
+    <!-- Payment -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h3 class="font-semibold text-gray-800 mb-3 text-sm">💳 Mode de paiement</h3>
+      <div class="space-y-2">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="payment" value="mtn" checked class="accent-brand-500">
+          <span class="text-xl">🟡</span>
+          <span class="text-sm font-medium text-gray-700">MTN Mobile Money</span>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="payment" value="orange" class="accent-brand-500">
+          <span class="text-xl">🟠</span>
+          <span class="text-sm font-medium text-gray-700">Orange Money</span>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="payment" value="cash" class="accent-brand-500">
+          <span class="text-xl">💵</span>
+          <span class="text-sm font-medium text-gray-700">Espèces à la livraison</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Address -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h3 class="font-semibold text-gray-800 mb-2 text-sm">📍 Adresse de livraison</h3>
+      <select class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+        <option>🏠 Maison — Bassa, Carrefour Ndokoti</option>
+        <option>🏢 Bureau — Akwa, Immeuble Mbanga</option>
+      </select>
+    </div>
+
+    <!-- Summary -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-6">
+      <h3 class="font-semibold text-gray-800 mb-3 text-sm">🧾 Récapitulatif</h3>
+      <div class="space-y-2 text-sm">
+        <div class="flex justify-between text-gray-600"><span>Sous-total</span><span>${formatXAF(subtotal)}</span></div>
+        <div class="flex justify-between text-gray-600"><span>Livraison</span><span>${formatXAF(delivery)}</span></div>
+        <div class="flex justify-between font-bold text-gray-900 pt-2 border-t text-base">
+          <span>Total</span>
+          <span class="text-brand-600">${formatXAF(total)}</span>
+        </div>
+      </div>
+    </div>
+
+    <button onclick="openPaymentModal(${total})" class="w-full bg-brand-500 hover:bg-brand-600 text-white py-4 rounded-2xl font-bold text-lg transition-colors shadow-lg">
+      Commander — ${formatXAF(total)}
+    </button>
+    <p class="text-center text-xs text-gray-400 mt-3">🔒 Paiement sécurisé via MTN/Orange MoMo</p>
+  `;
+}
+
+function applyPromo() {
+  const val = document.getElementById('promo-input')?.value?.toUpperCase();
+  const msg = document.getElementById('promo-msg');
+  if (val === 'CAMEATS10') {
+    msg?.classList.remove('hidden');
+    showToast('✓ Code promo appliqué ! −10%', 'success');
+  } else {
+    showToast('Code promo invalide ou expiré', 'error');
+  }
+}
+
+function openPaymentModal(total) {
+  const method = document.querySelector('input[name="payment"]:checked')?.value;
+  if (method === 'cash') {
+    placeOrder('CASH');
+    return;
+  }
+  document.getElementById('momo-amount').textContent = formatXAF(total);
+  document.getElementById('payment-modal').classList.remove('hidden');
+}
+
+function closePaymentModal() {
+  document.getElementById('payment-modal').classList.add('hidden');
+}
+
+function confirmPayment() {
+  closePaymentModal();
+  placeOrder('MTN_MOMO');
+}
+
+function placeOrder(method) {
+  state.cart = [];
+  updateCartBadge();
+  state.orderStatusStep = 1;
+  showToast('🎉 Commande confirmée !', 'success');
+  renderTracking();
+  navigate('tracking');
+  simulateOrderProgress();
+}
+
+// ─── ORDER TRACKING ───────────────────────────────────────────────────────────
+
+function renderTracking() {
+  const el = document.getElementById('tracking-content');
+  if (!el) return;
+  const step = state.orderStatusStep;
+
+  el.innerHTML = `
+    <header class="bg-white shadow-sm sticky top-0 z-20">
+      <div class="px-4 py-3 flex items-center gap-3">
+        <button onclick="navigate('home')" class="text-gray-500 text-lg">←</button>
+        <div>
+          <h1 class="font-bold text-gray-900">Suivi de commande</h1>
+          <p class="text-xs text-gray-400">#CE${Date.now().toString().slice(-6)}</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="px-4 py-4">
+      <!-- Status card -->
+      <div class="bg-white rounded-2xl shadow-sm p-5 mb-4">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-bold text-gray-800">Statut de la commande</h2>
+          ${step < ORDER_STEPS.length - 1 ? `<div class="flex items-center gap-1"><div class="pulse-dot w-2 h-2 rounded-full bg-brand-500"></div><span class="text-xs text-brand-600 font-medium">En direct</span></div>` : ''}
+        </div>
+        <div class="space-y-3">
+          ${ORDER_STEPS.map((s, i) => `
+            <div class="flex items-center gap-3 ${i < ORDER_STEPS.length - 1 ? 'status-line ' + (i < step ? 'done' : '') : ''}">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg flex-shrink-0 transition-all ${i <= step ? 'bg-brand-500 shadow-md ring-2 ring-brand-200' : 'bg-gray-100'}">
+                ${s.icon}
+              </div>
+              <div class="flex-1 pb-4">
+                <p class="text-sm font-medium ${i <= step ? 'text-gray-900' : 'text-gray-400'}">${s.label}</p>
+                ${i === step ? `<div class="flex items-center gap-1 mt-0.5"><div class="pulse-dot w-1.5 h-1.5 rounded-full bg-brand-500"></div><span class="text-xs text-brand-600">En cours...</span></div>` : ''}
+                ${i < step ? `<p class="text-xs text-green-600">✓ Complété</p>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        ${step >= 1 && step < 5 ? `
+        <div class="mt-3 pt-4 border-t text-center">
+          <p class="text-xs text-gray-500">Livraison estimée</p>
+          <p class="text-2xl font-bold text-brand-600">${Math.max(5, 35 - step * 7)} min</p>
+        </div>` : ''}
+        ${step === 5 ? `
+        <div class="mt-3 pt-4 border-t text-center">
+          <p class="text-3xl mb-1">🎉</p>
+          <p class="font-bold text-green-600">Commande livrée ! Bon appétit !</p>
+        </div>` : ''}
+      </div>
+
+      ${step >= 4 ? `
+      <!-- Driver card -->
+      <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🚴 Votre livreur</h3>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center text-2xl">😊</div>
+            <div>
+              <p class="font-bold text-gray-900">Éric Talla</p>
+              <div class="flex items-center gap-1"><span class="text-yellow-400 text-xs">⭐⭐⭐⭐⭐</span><span class="text-xs text-gray-500">4.8</span></div>
+              <p class="text-xs text-gray-500">Moto LT-1234-CE</p>
+            </div>
+          </div>
+          <a href="tel:+237677889900" class="bg-green-500 text-white px-4 py-2 rounded-xl text-sm font-bold">📞 Appeler</a>
+        </div>
+      </div>` : ''}
+
+      <!-- Restaurant card -->
+      <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-bold text-gray-900">Chez Mama Africa</p>
+            <p class="text-sm text-gray-500">📞 +237 6 77 11 22 33</p>
+          </div>
+          <a href="tel:+237677112233" class="border border-gray-200 px-3 py-2 rounded-xl text-sm text-gray-600 font-medium">Appeler</a>
+        </div>
+      </div>
+
+      <!-- Order summary -->
+      <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🧾 Détail de la commande</h3>
+        <div class="space-y-2 text-sm">
+          <div class="flex justify-between text-gray-600"><span>1× Ndolé complet</span><span>2 500 FCFA</span></div>
+          <div class="flex justify-between text-gray-600"><span>2× Soya (6 brochettes)</span><span>4 000 FCFA</span></div>
+          <div class="flex justify-between text-gray-600"><span>1× 33 Export</span><span>700 FCFA</span></div>
+          <div class="border-t pt-2 mt-2">
+            <div class="flex justify-between text-gray-500"><span>Livraison</span><span>500 FCFA</span></div>
+            <div class="flex justify-between font-bold text-gray-900 mt-1">
+              <span>Total</span><span class="text-brand-600">7 700 FCFA</span>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t flex justify-between items-center">
+          <span class="text-sm text-gray-500">Paiement</span>
+          <span class="text-xs bg-green-100 text-green-700 font-semibold px-2 py-1 rounded-full">🟡 MTN MoMo — Payé</span>
+        </div>
+      </div>
+
+      ${step === 5 ? `
+      <button onclick="showToast('Merci pour votre avis !')" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-3.5 rounded-2xl font-bold transition-colors">
+        ⭐ Laisser un avis
+      </button>` : ''}
+    </div>
+  `;
+}
+
+let orderTimer = null;
+function simulateOrderProgress() {
+  if (orderTimer) clearInterval(orderTimer);
+  state.orderStatusStep = 1;
+  const delays = [3000, 6000, 5000, 4000, 8000];
+  let i = 0;
+  orderTimer = setInterval(() => {
+    if (i >= delays.length) { clearInterval(orderTimer); return; }
+    state.orderStatusStep++;
+    const msgs = ['Restaurant confirme...','En préparation...','Prêt pour livraison !','Livreur en route ! 🚴','Livré ! Bon appétit ! 🎉'];
+    showToast(msgs[i] || '', 'success');
+    if (state.currentPage === 'tracking') renderTracking();
+    i++;
+    if (i >= delays.length) clearInterval(orderTimer);
+  }, 4000);
+}
+
+// ─── RESTAURANT DASHBOARD ────────────────────────────────────────────────────
+
+const DASH_ORDERS = [
+  { id:'#CE001AF2', customer:'Blaise Nkene', phone:'+237655001122', items:'1× Ndolé, 2× Soya', total:5000, status:'PENDING', payment:'MTN MoMo', address:'Bassa — Ndokoti', time:'3 min' },
+  { id:'#CE009B3C', customer:'Sylvie Mfoumou', phone:'+237699334455', items:'1× Poulet DG, 2× Plantains', total:5100, status:'PREPARING', payment:'Espèces', address:'Makepe — Carrefour Shell', time:'15 min' },
+  { id:'#CE028E7A', customer:'Roger Beyala', phone:'+237677221133', items:'3× Koki, 1× 33 Export', total:4200, status:'READY_FOR_PICKUP', payment:'Orange Money', address:'Akwa — Marché Central', time:'28 min' },
+  { id:'#CE031F9B', customer:'Irène Kamga', phone:'+237655998877', items:'2× Eru+Fufu, 2× Eau', total:4600, status:'DELIVERED', payment:'MTN MoMo', address:'Cité des Palmiers', time:'Hier' },
+];
+
+const STATUS_CFG = {
+  PENDING:          { label:'En attente',     color:'bg-yellow-100 text-yellow-700', next:'CONFIRMED', nextLabel:'✓ Accepter', cancel:true },
+  CONFIRMED:        { label:'Confirmée',       color:'bg-blue-100 text-blue-700',    next:'PREPARING', nextLabel:'👨‍🍳 Préparer', cancel:false },
+  PREPARING:        { label:'En préparation', color:'bg-purple-100 text-purple-700', next:'READY_FOR_PICKUP', nextLabel:'📦 Prêt', cancel:false },
+  READY_FOR_PICKUP: { label:'Prête',           color:'bg-green-100 text-green-700',  next:null, nextLabel:null, cancel:false },
+  PICKED_UP:        { label:'En route',        color:'bg-indigo-100 text-indigo-700',next:null, nextLabel:null, cancel:false },
+  DELIVERED:        { label:'Livrée',          color:'bg-gray-100 text-gray-600',    next:null, nextLabel:null, cancel:false },
+  CANCELLED:        { label:'Annulée',         color:'bg-red-100 text-red-700',      next:null, nextLabel:null, cancel:false },
+};
+
+let dashOrders = JSON.parse(JSON.stringify(DASH_ORDERS));
+let isRestaurantOpen = true;
+
+function renderDashboard() {
+  const el = document.getElementById('dashboard-content');
+  if (!el) return;
+
+  const pending  = dashOrders.filter(o => ['PENDING','CONFIRMED','PREPARING'].includes(o.status));
+  const active   = dashOrders.filter(o => ['READY_FOR_PICKUP','PICKED_UP'].includes(o.status));
+  const delivered= dashOrders.filter(o => o.status === 'DELIVERED').length;
+
+  el.innerHTML = `
+    <header class="bg-white shadow-sm sticky top-0 z-20">
+      <div class="px-4 py-3 flex items-center justify-between">
+        <div>
+          <h1 class="font-bold text-gray-900">🍽️ Chez Mama Africa</h1>
+          <p class="text-xs text-gray-500">Tableau de bord</p>
+        </div>
+        <button onclick="toggleRestaurantOpen()" id="open-btn" class="px-4 py-2 rounded-full text-sm font-bold transition-colors ${isRestaurantOpen ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700'}">
+          ${isRestaurantOpen ? '🟢 Ouvert' : '🔴 Fermé'}
+        </button>
+      </div>
+    </header>
+
+    <div class="px-4 py-4">
+      <!-- Stats -->
+      <div class="grid grid-cols-3 gap-3 mb-5">
+        <div class="bg-yellow-50 border border-yellow-200 rounded-2xl p-3 text-center">
+          <p class="text-2xl">🕐</p>
+          <p class="text-2xl font-bold text-gray-900">${pending.length}</p>
+          <p class="text-xs text-gray-500">À traiter</p>
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3 text-center">
+          <p class="text-2xl">🚴</p>
+          <p class="text-2xl font-bold text-gray-900">${active.length}</p>
+          <p class="text-xs text-gray-500">En route</p>
+        </div>
+        <div class="bg-green-50 border border-green-200 rounded-2xl p-3 text-center">
+          <p class="text-2xl">✅</p>
+          <p class="text-2xl font-bold text-gray-900">${delivered}</p>
+          <p class="text-xs text-gray-500">Livrées</p>
+        </div>
+      </div>
+
+      <!-- Revenue today -->
+      <div class="bg-gradient-to-r from-brand-500 to-brand-700 rounded-2xl p-4 mb-5 text-white">
+        <p class="text-brand-200 text-sm">Revenus aujourd'hui</p>
+        <p class="text-3xl font-bold">${formatXAF(dashOrders.filter(o=>o.status==='DELIVERED').reduce((s,o)=>s+o.total,0))}</p>
+        <div class="flex gap-4 mt-2 text-sm text-brand-200">
+          <span>${delivered} commandes livrées</span>
+          <span>•</span>
+          <span>${dashOrders.length} total</span>
+        </div>
+      </div>
+
+      <!-- Orders -->
+      ${pending.length > 0 ? `
+      <h2 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-2">À traiter (${pending.length})</h2>
+      <div class="space-y-3 mb-5">
+        ${pending.map(o => dashOrderCard(o)).join('')}
+      </div>` : ''}
+
+      ${active.length > 0 ? `
+      <h2 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-2">En livraison (${active.length})</h2>
+      <div class="space-y-3 mb-5">
+        ${active.map(o => dashOrderCard(o)).join('')}
+      </div>` : ''}
+
+      <h2 class="text-sm font-bold text-gray-500 uppercase tracking-wide mb-2">Récentes</h2>
+      <div class="space-y-3">
+        ${dashOrders.filter(o=>['DELIVERED','CANCELLED'].includes(o.status)).map(o => dashOrderCard(o)).join('')}
+      </div>
+
+      ${pending.length === 0 && active.length === 0 && dashOrders.filter(o=>o.status==='DELIVERED').length === 0 ? `
+      <div class="text-center py-16 text-gray-400"><p class="text-5xl mb-3">📭</p><p>Aucune commande pour l'instant</p></div>` : ''}
+    </div>
+  `;
+}
+
+function dashOrderCard(o) {
+  const cfg = STATUS_CFG[o.status];
+  return `
+    <div class="bg-white rounded-2xl shadow-sm p-4">
+      <div class="flex items-start justify-between mb-2">
+        <div>
+          <span class="font-mono text-xs text-gray-400">${o.id}</span>
+          <p class="font-bold text-gray-900">${o.customer}</p>
+          <p class="text-xs text-gray-500">📞 ${o.phone}</p>
+        </div>
+        <div class="text-right">
+          <span class="${cfg.color} text-xs font-bold px-2 py-1 rounded-full">${cfg.label}</span>
+          <p class="font-bold text-brand-600 mt-1">${formatXAF(o.total)}</p>
+        </div>
+      </div>
+      <p class="text-sm text-gray-600 mb-1">${o.items}</p>
+      <p class="text-xs text-gray-400 mb-1">📍 ${o.address}</p>
+      <p class="text-xs text-gray-400 mb-3">💳 ${o.payment} • ⏱ ${o.time}</p>
+      ${cfg.next ? `
+      <div class="flex gap-2">
+        <button onclick="dashAdvanceOrder('${o.id}','${cfg.next}')" class="flex-1 bg-brand-500 hover:bg-brand-600 text-white py-2 rounded-xl text-sm font-bold transition-colors">${cfg.nextLabel}</button>
+        ${cfg.cancel ? `<button onclick="dashCancelOrder('${o.id}')" class="px-3 py-2 border border-red-200 text-red-600 rounded-xl text-sm hover:bg-red-50">Refuser</button>` : ''}
+      </div>` : ''}
+    </div>
+  `;
+}
+
+function dashAdvanceOrder(orderId, nextStatus) {
+  const o = dashOrders.find(x => x.id === orderId);
+  if (o) { o.status = nextStatus; renderDashboard(); showToast('Statut mis à jour !', 'success'); }
+}
+
+function dashCancelOrder(orderId) {
+  const o = dashOrders.find(x => x.id === orderId);
+  if (o) { o.status = 'CANCELLED'; renderDashboard(); showToast('Commande refusée', 'error'); }
+}
+
+function toggleRestaurantOpen() {
+  isRestaurantOpen = !isRestaurantOpen;
+  renderDashboard();
+  showToast(isRestaurantOpen ? '🟢 Restaurant ouvert !' : '🔴 Restaurant fermé.', isRestaurantOpen ? 'success' : 'info');
+}
+
+// ─── MISC ─────────────────────────────────────────────────────────────────────
+
+function copyPromo() {
+  navigator.clipboard?.writeText('CAMEATS10').catch(() => {});
+  showToast('Code CAMEATS10 copié !', 'success');
+}
+
+function focusSearch() {
+  showToast('Recherche: tapez un nom de restaurant ou de plat');
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderRestaurantList();
+  updateCartBadge();
+});
+</script>
+</body>
+</html>
